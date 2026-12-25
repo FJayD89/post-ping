@@ -1,0 +1,28 @@
+so dania had this funny idea to set up a comms system between devices - sth nice and terminal based, with notifs
+in essence to make sharing files as smooth as possible
+my idea was to let the sender own a network drive, and the receiver would mount it and be able to read from it
+some small wrapper around that would read the state and send notifications shown in the terminal prompt
+and some extra niceness to show/summarize recent updates and such
+goal is to have this work independent of the kind of network, it should _just work_
+hari introduced us to iroh, which seems super cool, and should be usable on the connection side
+probably have to establish the connection key via external means, but from then on everything else should just be wrapper stuff
+ok mvp - send message + notif
+just adapt ping
+detail: 
+- state:
+ - message file mf
+ - time of last read
+
+ - or just a read/unread flag, and msg_update writes the flag as well
+ - run by d
+- shownotif script
+ - last update of mf > tolr ? (!) : null
+ - py
+- prompt calls shownotif 
+- showmsg shortcut:
+ - cat msg
+ - update tolr
+
+should the whole state be in the process?
+I don't think so
+easier + encapsulated

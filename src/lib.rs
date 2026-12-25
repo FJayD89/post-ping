@@ -1,4 +1,5 @@
 use std::{
+    fs,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -95,11 +96,13 @@ impl ProtocolHandler for Ping {
         // connecting peer to open a single bi-directional stream.
         let (mut send, mut recv) = connection.accept_bi().await?;
 
-        let req = recv.read_to_end(4).await.map_err(AcceptError::from_err)?;
-        assert_eq!(&req, b"PING");
+        let req = recv.read_to_end(256).await.map_err(AcceptError::from_err)?;
+        // assert_eq!(&req, b"PING");
 
         // increment count of pings we've received
         metrics.pings_recv.inc();
+
+        fs::write("msg", &req).expect("write failed");
 
         // send back "PONG" bytes
         send.write_all(b"PONG")
