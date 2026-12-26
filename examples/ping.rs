@@ -15,7 +15,7 @@ async fn main() -> Result<()> {
     // create a send side & send a ping
     let send_ep = Endpoint::bind(presets::N0).await?;
     let send_pinger = Ping::new();
-    let rtt = send_pinger.ping(&send_ep, addr).await?;
+    let rtt = send_pinger.send_msg(&send_ep, addr, "hello").await?;
     println!("ping took: {rtt:?} to complete");
 
     send_ep.close().await;

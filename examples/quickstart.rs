@@ -71,12 +71,12 @@ async fn run_receiver() -> Result<()> {
     Ok(())
 }
 
-async fn run_sender(ticket: EndpointTicket) -> Result<()> {
+async fn run_sender(ticket: EndpointTicket, msg: &str) -> Result<()> {
     // create a send side & send a ping
     let send_ep = Endpoint::bind(presets::N0).await?;
     let send_pinger = Ping::new();
     let rtt = send_pinger
-        .ping(&send_ep, ticket.endpoint_addr().clone())
+        .send_msg(&send_ep, ticket.endpoint_addr().clone(), msg)
         .await?;
     println!("ping took: {:?} to complete", rtt);
     send_ep.close().await;
@@ -100,7 +100,11 @@ async fn main() -> Result<()> {
             let ticket = EndpointTicket::decode_string(&ticket_str)
                 .map_err(|e| anyhow!("failed to parse ticket: {}", e))?;
 
-            run_sender(ticket).await
+            let msg = args
+                .next()
+                .ok_or_else(|| anyhow!("expected msg as the third argument"))?;
+
+            run_sender(ticket, msg.as_str()).await
         }
         _ => Err(anyhow!(
             "unknown role '{}'; use 'receiver' or 'sender'",

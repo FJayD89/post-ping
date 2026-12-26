@@ -13,19 +13,36 @@
     in
     {
       devShells.${system}.default = pkgs.mkShell {
-        packages = with pkgs; [
-          rustc
-        ];
+        packages =
+          with pkgs;
+          [
+            rustc
+          ]
+          ++ [
+            # (pkgs.writeShellScriptBin "showmsg" ''
+            #   $scrpath/showmsg.py $msgpath $tolrpath
+            # '')
+            (pkgs.writeShellScriptBin "init-notif" ''
+              scripts/notif.py $1/msg $1/tolr
+            '')
+          ];
 
         env = {
-          showmsg = "scripts/showmsg.py sandbox/msg sandbox/tolr";
-          notif = "$(scripts/notif.py sandbox/msg sandbox/tolr)";
+          # showmsg = "scripts/showmsg.py sandbox/msg sandbox/tolr";
+          # notif = "$(scripts/showmsg.py $PROJECT_ROOT/sandbox/msg $PROJECT_ROOT/sandbox/tolr)";
         };
 
         shellHook = ''
           echo "Entered dev shell"
-          PS1="post-dev $notif $PS1"
+          msgpath=$(realpath sandbox/msg)
+          tolrpath=$(realpath sandbox/tolr)
+          scrpath=$(realpath scripts)
+          motif="\$($scrpath/notif.py $msgpath $tolrpath)"
+          showmsg="$scrpath/showmsg.py $msgpath $tolrpath"
+          # PS1="post-dev $notif $PS1"
+          PS1="post-dev $PS1"
         '';
+
       };
     };
 }

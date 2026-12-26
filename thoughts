@@ -26,3 +26,22 @@ detail:
 should the whole state be in the process?
 I don't think so
 easier + encapsulated
+
+when initializing, the msg/tolrfile path must be declared as absolute and static forever
+otoh, the notif scriptstring is like a delayed execution thing - PS1 has the fixed path of the notif script + file paths
+or we wrap the notif script also at init
+
+ok now we need a sendmsg
+given an open connection
+specify receiver id and such
+have set of active connections, name -> conn map
+okok mvp
+init recv: declare msg/tolr dir, return iroh id thing
+init sender: set recv name, pass recv id, setup sendmsg func
+
+receiver has to be always-on
+
+mvp: new conn per msg, as in ping
+futher: reuse connection via some ipc stuff
+
+ok, test?

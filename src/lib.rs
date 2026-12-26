@@ -49,7 +49,12 @@ impl Ping {
     }
 
     /// Sends a ping on the provided endpoint to a given node address.
-    pub async fn ping(&self, endpoint: &Endpoint, addr: EndpointAddr) -> anyhow::Result<Duration> {
+    pub async fn send_msg(
+        &self,
+        endpoint: &Endpoint,
+        addr: EndpointAddr,
+        msg: &str,
+    ) -> anyhow::Result<Duration> {
         // Open a connection to the accepting node
         let conn = endpoint.connect(addr, ALPN).await?;
 
@@ -58,14 +63,14 @@ impl Ping {
 
         let start = Instant::now();
         // Send some data to be pinged
-        send.write_all(b"PING").await?;
+        send.write_all(msg.as_bytes()).await?;
 
         // Signal the end of data for this particular stream
         send.finish()?;
 
         // read the response, which must be PONG as bytes
-        let response = recv.read_to_end(4).await?;
-        assert_eq!(&response, b"PONG");
+        let response = recv.read_to_end(256).await?;
+        assert_eq!(&response, b"ACK");
 
         let ping = start.elapsed();
 
@@ -96,16 +101,16 @@ impl ProtocolHandler for Ping {
         // connecting peer to open a single bi-directional stream.
         let (mut send, mut recv) = connection.accept_bi().await?;
 
-        let req = recv.read_to_end(256).await.map_err(AcceptError::from_err)?;
+        let msg = recv.read_to_end(256).await.map_err(AcceptError::from_err)?;
         // assert_eq!(&req, b"PING");
 
         // increment count of pings we've received
         metrics.pings_recv.inc();
 
-        fs::write("msg", &req).expect("write failed");
+        fs::write("sandbox/msg", &msg).expect("write failed");
 
         // send back "PONG" bytes
-        send.write_all(b"PONG")
+        send.write_all(b"ACK")
             .await
             .map_err(AcceptError::from_err)?;
 
@@ -153,14 +158,14 @@ mod tests {
         let client_metrics = client_ping.metrics().clone();
 
         let res = client_ping
-            .ping(&client_endpoint, server_addr.clone())
+            .send_msg(&client_endpoint, server_addr.clone(), "hello")
             .await?;
         println!("ping response: {res:?}");
         assert_eq!(server_metrics.pings_recv.get(), 1);
         assert_eq!(client_metrics.pings_sent.get(), 1);
 
         let res = client_ping
-            .ping(&client_endpoint, server_addr.clone())
+            .send_msg(&client_endpoint, server_addr.clone(), "hello")
             .await?;
         println!("ping response: {res:?}");
         assert_eq!(server_metrics.pings_recv.get(), 2);
