@@ -25,21 +25,23 @@ pub const ALPN: &[u8] = b"iroh/ping/0";
 /// connections, in this case we'll keep metrics about the amount of pings we
 /// sent or received.
 #[derive(Debug, Clone)]
-pub struct Ping {
+pub struct Receiver {
     metrics: Arc<Metrics>,
+    msg_file: String,
 }
 
-impl Default for Ping {
+impl Default for Receiver {
     fn default() -> Self {
-        Self::new()
+        Self::init("sandbox/msg".to_string())
     }
 }
 
-impl Ping {
+impl Receiver {
     /// Creates new ping state.
-    pub fn new() -> Self {
+    pub fn init(msg_file: String) -> Self {
         Self {
             metrics: Arc::new(Metrics::default()),
+            msg_file,
         }
     }
 
@@ -47,45 +49,9 @@ impl Ping {
     pub fn metrics(&self) -> &Arc<Metrics> {
         &self.metrics
     }
-
-    /// Sends a ping on the provided endpoint to a given node address.
-    pub async fn send_msg(
-        &self,
-        endpoint: &Endpoint,
-        addr: EndpointAddr,
-        msg: &str,
-    ) -> anyhow::Result<Duration> {
-        // Open a connection to the accepting node
-        let conn = endpoint.connect(addr, ALPN).await?;
-
-        // Open a bidirectional QUIC stream
-        let (mut send, mut recv) = conn.open_bi().await?;
-
-        let start = Instant::now();
-        // Send some data to be pinged
-        send.write_all(msg.as_bytes()).await?;
-
-        // Signal the end of data for this particular stream
-        send.finish()?;
-
-        // read the response, which must be PONG as bytes
-        let response = recv.read_to_end(256).await?;
-        assert_eq!(&response, b"ACK");
-
-        let ping = start.elapsed();
-
-        // at this point we've successfully pinged, mark the metric
-        self.metrics.pings_sent.inc();
-
-        // Explicitly close the whole connection, as we're the last ones to receive data
-        // and know there's nothing else more to do in the connection.
-        conn.close(0u32.into(), b"bye!");
-
-        Ok(ping)
-    }
 }
 
-impl ProtocolHandler for Ping {
+impl ProtocolHandler for Receiver {
     /// The `accept` method is called for each incoming connection for our ALPN.
     ///
     /// The returned future runs on a newly spawned tokio task, so it can run as long as
@@ -146,7 +112,7 @@ mod tests {
     #[tokio::test]
     async fn test_ping() -> Result<()> {
         let server_endpoint = Endpoint::bind(presets::N0).await?;
-        let server_ping = Ping::new();
+        let server_ping = Receiver::default();
         let server_metrics = server_ping.metrics().clone();
         let server_router = Router::builder(server_endpoint)
             .accept(ALPN, server_ping)
@@ -154,19 +120,15 @@ mod tests {
         let server_addr = server_router.endpoint().addr();
 
         let client_endpoint = Endpoint::bind(presets::N0).await?;
-        let client_ping = Ping::new();
+        let client_ping = Receiver::default();
         let client_metrics = client_ping.metrics().clone();
 
-        let res = client_ping
-            .send_msg(&client_endpoint, server_addr.clone(), "hello")
-            .await?;
+        let res = send_msg(&client_endpoint, server_addr.clone(), "hello").await?;
         println!("ping response: {res:?}");
         assert_eq!(server_metrics.pings_recv.get(), 1);
         assert_eq!(client_metrics.pings_sent.get(), 1);
 
-        let res = client_ping
-            .send_msg(&client_endpoint, server_addr.clone(), "hello")
-            .await?;
+        let res = send_msg(&client_endpoint, server_addr.clone(), "hello").await?;
         println!("ping response: {res:?}");
         assert_eq!(server_metrics.pings_recv.get(), 2);
         assert_eq!(client_metrics.pings_sent.get(), 2);
@@ -176,4 +138,35 @@ mod tests {
 
         Ok(())
     }
+}
+
+pub async fn send_msg(
+    endpoint: &Endpoint,
+    addr: EndpointAddr,
+    msg: &str,
+) -> anyhow::Result<Duration> {
+    // Open a connection to the accepting node
+    let conn = endpoint.connect(addr, ALPN).await?;
+
+    // Open a bidirectional QUIC stream
+    let (mut send, mut recv) = conn.open_bi().await?;
+
+    let start = Instant::now();
+    // Send some data to be pinged
+    send.write_all(msg.as_bytes()).await?;
+
+    // Signal the end of data for this particular stream
+    send.finish()?;
+
+    // read the response, which must be PONG as bytes
+    let response = recv.read_to_end(256).await?;
+    assert_eq!(&response, b"ACK");
+
+    let ping = start.elapsed();
+
+    // Explicitly close the whole connection, as we're the last ones to receive data
+    // and know there's nothing else more to do in the connection.
+    conn.close(0u32.into(), b"bye!");
+
+    Ok(ping)
 }

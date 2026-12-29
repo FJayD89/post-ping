@@ -45,3 +45,13 @@ mvp: new conn per msg, as in ping
 futher: reuse connection via some ipc stuff
 
 ok, test?
+succ!
+
+ok since showmsg works, what about sendmsg?
+again, just a script to call quickstart sender <TOKEN> $1
+well tbf now we need a properer init
+what's best practice with generating scripts on the fly?
+surely I have a scripts dir somewhere
+
+ok so slight issue
+assymetric init means I can't just use the same Ping ctr for Send and Recv hosts

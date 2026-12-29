@@ -20,10 +20,10 @@ use std::env;
 
 use anyhow::{Result, anyhow};
 use iroh::{Endpoint, endpoint::presets, protocol::Router};
-use iroh_ping::Ping;
+use iroh_ping::{Receiver, send_msg};
 use iroh_tickets::{Ticket, endpoint::EndpointTicket};
 
-async fn run_receiver() -> Result<()> {
+async fn run_receiver(msg_file: String) -> Result<()> {
     // Create an endpoint, it allows creating and accepting
     // connections in the iroh p2p world
     let endpoint = Endpoint::bind(presets::N0).await?;
@@ -54,7 +54,7 @@ async fn run_receiver() -> Result<()> {
     };
 
     // Then we initialize a struct that can accept ping requests over iroh connections
-    let ping = Ping::new();
+    let ping = Receiver::init(msg_file);
 
     // get the address of this endpoint to share with the sender
     let ticket = EndpointTicket::new(endpoint.addr());
@@ -74,10 +74,7 @@ async fn run_receiver() -> Result<()> {
 async fn run_sender(ticket: EndpointTicket, msg: &str) -> Result<()> {
     // create a send side & send a ping
     let send_ep = Endpoint::bind(presets::N0).await?;
-    let send_pinger = Ping::new();
-    let rtt = send_pinger
-        .send_msg(&send_ep, ticket.endpoint_addr().clone(), msg)
-        .await?;
+    let rtt = send_msg(&send_ep, ticket.endpoint_addr().clone(), msg).await?;
     println!("ping took: {:?} to complete", rtt);
     send_ep.close().await;
     Ok(())
@@ -92,7 +89,13 @@ async fn main() -> Result<()> {
         .ok_or_else(|| anyhow!("expected 'receiver' or 'sender' as the first argument"))?;
 
     match role.as_str() {
-        "receiver" => run_receiver().await,
+        "receiver" => {
+            let msg_file = args
+                .next()
+                .ok_or_else(|| anyhow!("expected message file as the second argument"))?;
+
+            run_receiver(msg_file).await
+        }
         "sender" => {
             let ticket_str = args
                 .next()
