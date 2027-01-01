@@ -52,6 +52,20 @@ again, just a script to call quickstart sender <TOKEN> $1
 well tbf now we need a properer init
 what's best practice with generating scripts on the fly?
 surely I have a scripts dir somewhere
-
+ 
 ok so slight issue
 assymetric init means I can't just use the same Ping ctr for Send and Recv hosts
+
+ok split is done
+2 possible extensions - figure out ipc or multicomm
+or third, proper setup
+i'd say ipc first, as it's more fun to learn
+simplest implem would probably be names unix pipes - 
+just leave the stdin open in the bg
+therefore sender reads stdin in a loop until Ctrl-C
+receiver unchanged?
+nope - it has to read more than 1 msg per accept
+well we could just open a new connection per message ig
+seems silly but again, mvp
+sure
+

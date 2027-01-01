@@ -13,10 +13,11 @@ rust-version = "1.91"
 anyhow = "1.0"
 iroh = { version = "1.4.1", default-features = false }
 iroh-metrics = "1.0.2"
-n0-error = "1.0.1"
-
-[dev-dependencies]
-iroh-services = "2.0.0"
 iroh-tickets = "1.0.0"
+n0-error = "1.0.1"
 tokio = { version = "1", features = ["full"] }
 tracing-subscriber = "0.3"
+iroh-services = "2.0.0"
+interprocess = { version = "2.4.11", features = ["tokio"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"

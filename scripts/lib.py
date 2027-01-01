@@ -1,7 +1,7 @@
 import os
 import argparse
 
-def getFiles():
+def getFiles() -> tuple[str, str, bool] | None:
     parser = argparse.ArgumentParser()
 
     parser.add_argument("msg_file_path", help="path to watched file")
